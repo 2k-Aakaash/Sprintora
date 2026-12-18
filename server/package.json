@@ -1,0 +1,24 @@
+{
+  "name": "sprintora-signaling",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sprintora WebRTC signaling service (WebSocket). Never carries file contents.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist/server/src/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server/src/index.js",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput & node --watch dist/server/src/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "typescript": "~5.7"
+  }
+}
