@@ -1,4 +1,6 @@
 import { config as appConfig, type AppConfig } from '../config/env';
+import { CallManager } from '../call/CallManager';
+import { INITIAL_MEDIA, type CallView, type MediaView } from '../call/types';
 import { ChatService, type ChatMessage } from '../chat/ChatService';
 import { randomId } from '../lib/ids';
 import { Store } from '../lib/store';
@@ -45,6 +47,10 @@ export interface AppState {
   storage: StorageCapabilities;
   turnConfigured: boolean;
   forcedRelay: boolean;
+  /** Voice/video call lifecycle (see src/call). */
+  call: CallView;
+  /** Local and remote media state; streams themselves live in CallManager. */
+  media: MediaView;
 }
 
 const OUTCOME_TEXT: Record<Exclude<RequestOutcome, 'accepted'>, string> = {
@@ -92,6 +98,8 @@ export class SessionManager {
   private readonly storage: StorageService;
   private readonly transfers: TransferManager;
   private readonly chat: ChatService;
+  /** Voice, video and screen sharing for the current session. */
+  readonly calls: CallManager;
   private link: PeerLink | null = null;
   private iceServers: IceServerConfig[] = [];
   private iceRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -112,6 +120,8 @@ export class SessionManager {
       storage: { opfs: false, disk: false, memoryLimit: cfg.memoryReceiveLimit },
       turnConfigured: false,
       forcedRelay: cfg.iceTransportPolicy === 'relay',
+      call: { phase: 'idle' },
+      media: INITIAL_MEDIA,
     });
 
     this.signaling = new SignalingClient({
@@ -131,6 +141,11 @@ export class SessionManager {
       onChange: () => this.store.update({ transfers: this.transfers.views() }),
       onEvent: (e) => this.onTransferEvent(e),
     });
+    this.calls = new CallManager({
+      publish: (patch) => this.store.update(patch),
+      notify: (kind, text) => this.notify(kind, text),
+    });
+    this.store.update(this.calls.view);
   }
 
   /** Idempotent: safe under React StrictMode's double effects. */
@@ -392,6 +407,7 @@ export class SessionManager {
     });
     link.on('control', (msg) => {
       if (this.link !== link) return;
+      if (this.calls.handle(msg)) return;
       if (this.chat.handle(msg, peer, (m) => link.sendControl(m))) return;
       this.transfers.handleControl(msg);
     });
@@ -416,6 +432,7 @@ export class SessionManager {
             sendControl: (m) => link.sendControl(m),
             maxMessageSize: link.maxMessageSize,
           });
+          this.calls.attach(link, session.peer);
           this.notify('success', `Connected to ${session.peer}.`);
         } else {
           this.transfers.setLinkHealthy(true);
@@ -449,6 +466,8 @@ export class SessionManager {
       if (local) link.close();
       else if (!link.isTerminal) link.close();
     }
+    // Stops camera, microphone and screen capture before anything else.
+    this.calls.detach(this.store.getState().call.phase === 'idle' ? null : 'The session ended, so the call ended.');
     this.transfers.detach(phase === 'failed' ? `Connection failed: ${reason}` : reason);
     this.chat.markUnconfirmedFailed();
     this.patchSession((s) => (this.sessionEnded(s) ? {} : { phase, endedAt: Date.now(), endReason: reason }));
@@ -503,6 +522,7 @@ export class SessionManager {
     if (e.persisted) return; // entering back/forward cache; the page may come back
     const s = this.store.getState().session;
     if (s && !this.sessionEnded(s)) this.signaling.send({ type: 'end-session', with: s.peer });
+    this.calls.detach(null);
     this.link?.close();
     this.signaling.stop();
     void this.transfers.dispose();

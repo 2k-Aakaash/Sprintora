@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { RouteInfo } from '@/rtc/stats';
 import type { SessionView } from '@/session/SessionManager';
 import { SectionLabel, StatusDot, type Tone } from './common';
+import { SessionActions } from './call/SessionActions';
 
 const PHASE: Record<SessionView['phase'], { label: string; tone: Tone }> = {
   negotiating: { label: 'Connecting', tone: 'pending' },
@@ -135,6 +136,8 @@ export function SessionSection() {
             </div>
           </div>
         )}
+
+        {session.phase === 'connected' && <SessionActions />}
 
         {session.phase === 'connected' && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">

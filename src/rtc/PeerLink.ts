@@ -69,6 +69,17 @@ export interface PeerLinkOptions {
 const MAX_QUEUED_CANDIDATES = 256;
 
 /**
+ * Media senders and receivers, one transceiver per purpose. They are negotiated with the
+ * session and start with no track, so calls and screen sharing only ever call
+ * `sender.replaceTrack()`; no renegotiation is needed (see PEER_COMMUNICATION_ARCHITECTURE.md).
+ */
+export interface MediaSlots {
+  audio: RTCRtpTransceiver;
+  camera: RTCRtpTransceiver;
+  screen: RTCRtpTransceiver;
+}
+
+/**
  * One WebRTC connection to one peer.
  *
  * Roles are fixed: the offerer always creates offers (initial and ICE restarts) and the
@@ -100,6 +111,8 @@ export class PeerLink extends Emitter<LinkEvents> {
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private statsTimer: ReturnType<typeof setInterval> | null = null;
   private lastRouteKey = '';
+  private slots: MediaSlots | null = null;
+  private remoteMedia = false;
 
   constructor(private readonly opts: PeerLinkOptions) {
     super();
@@ -109,7 +122,29 @@ export class PeerLink extends Emitter<LinkEvents> {
     this.control = this.pc.createDataChannel('control', { negotiated: true, id: 0, ordered: true });
     this.bulk = this.pc.createDataChannel('bulk', { negotiated: true, id: 1, ordered: true });
     this.bulk.binaryType = 'arraybuffer';
+    // The offerer defines the media slots: audio, camera, screen (m-line order). The answerer
+    // adopts the matching transceivers when the first offer arrives.
+    if (opts.role === 'offerer' && typeof this.pc.addTransceiver === 'function') {
+      try {
+        this.slots = {
+          audio: this.pc.addTransceiver('audio', { direction: 'sendrecv' }),
+          camera: this.pc.addTransceiver('video', { direction: 'sendrecv' }),
+          screen: this.pc.addTransceiver('video', { direction: 'sendrecv' }),
+        };
+      } catch (err) {
+        console.warn('[sprintora] media transceivers unavailable', err);
+      }
+    }
     this.wire();
+  }
+
+  /** Media slots, when both sides support calls (see `hello.media`). */
+  get media(): MediaSlots | null {
+    return this.slots && this.remoteMedia ? this.slots : null;
+  }
+
+  get role(): 'offerer' | 'answerer' {
+    return this.opts.role;
   }
 
   get phase(): LinkPhase {
@@ -231,7 +266,7 @@ export class PeerLink extends Emitter<LinkEvents> {
     for (const channel of [this.control, this.bulk]) {
       channel.addEventListener('open', () => {
         if (channel === this.control) {
-          this.sendControl({ t: 'hello', v: CONTROL_PROTOCOL_VERSION, app: 'sprintora' });
+          this.sendControl({ t: 'hello', v: CONTROL_PROTOCOL_VERSION, app: 'sprintora', media: this.slots !== null });
         }
         this.emitDiagnostics();
         this.updatePhase();
@@ -259,6 +294,7 @@ export class PeerLink extends Emitter<LinkEvents> {
           return;
         }
         this.helloReceived = true;
+        this.remoteMedia = msg.media === true;
         this.updatePhase();
         return;
       }
@@ -280,6 +316,7 @@ export class PeerLink extends Emitter<LinkEvents> {
         if (desc.type === 'offer') {
           if (this.opts.role !== 'answerer') return; // fixed roles: offerer never receives offers
           await pc.setRemoteDescription(desc);
+          if (!this.slots) this.adoptMediaSlots();
           await this.flushCandidates();
           const answer = await pc.createAnswer();
           if (this.isTerminal) return;
@@ -314,6 +351,17 @@ export class PeerLink extends Emitter<LinkEvents> {
         if (this.opts.role === 'offerer') void this.makeOffer(true);
         return;
     }
+  }
+
+  /** Answerer: take the offer's audio, camera and screen transceivers and allow sending. */
+  private adoptMediaSlots(): void {
+    if (typeof this.pc.getTransceivers !== 'function') return;
+    const all = this.pc.getTransceivers();
+    const audio = all.find((t) => t.receiver.track?.kind === 'audio');
+    const videos = all.filter((t) => t.receiver.track?.kind === 'video');
+    if (!audio || videos.length < 2) return; // older peer without media slots
+    for (const t of [audio, videos[0], videos[1]]) t.direction = 'sendrecv';
+    this.slots = { audio, camera: videos[0], screen: videos[1] };
   }
 
   private async flushCandidates(): Promise<void> {

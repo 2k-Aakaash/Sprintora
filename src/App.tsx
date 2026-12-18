@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderUp, MessageSquare } from 'lucide-react';
+import { FolderUp, MessageSquare, Video } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppHeader } from '@/components/AppHeader';
 import { Blocker } from '@/components/Blocker';
 import { ChatPanel } from '@/components/ChatPanel';
+import { CallStage } from '@/components/call/CallStage';
+import { IncomingCallDialog } from '@/components/call/IncomingCallDialog';
+import { RemoteAudio } from '@/components/call/media';
 import { ConnectSection } from '@/components/ConnectSection';
 import { FilesPanel } from '@/components/FilesPanel';
 import { IdentitySection } from '@/components/IdentitySection';
@@ -16,7 +19,7 @@ import { useAppState, useManager } from '@/hooks/useAppState';
 import { gsap, reducedMotion, startSmoothScroll, useGSAP } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
-type Tab = 'files' | 'chat';
+type Tab = 'files' | 'chat' | 'call';
 
 export default function App() {
   const manager = useManager();
@@ -24,6 +27,13 @@ export default function App() {
   const hasSession = useAppState((s) => s.session !== null && s.session.phase !== 'closed' && s.session.phase !== 'failed');
   const peerMessages = useAppState((s) => s.chat.filter((m) => m.from === 'peer').length);
   const [tab, setTab] = useState<Tab>('files');
+  // The call view exists while a call is underway (not merely ringing) or a screen is shared.
+  const stage = useAppState((s) => (s.call.phase !== 'idle' && s.call.phase !== 'incoming') || s.media.local.screen || s.media.remote.screen);
+
+  // Jump to the call when one starts; go back to files when it is over.
+  useEffect(() => {
+    setTab((t) => (stage ? 'call' : t === 'call' ? 'files' : t));
+  }, [stage]);
   const seen = useRef(0);
   const root = useRef<HTMLDivElement>(null);
 
@@ -80,24 +90,43 @@ export default function App() {
           <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="contents">
             <div className="flex min-h-0 flex-col max-md:h-[calc(100dvh-3.5rem)] max-md:min-h-[28rem] lg:contents">
               <div className="flex shrink-0 border-b px-4 py-2 lg:hidden">
-                <WorkspaceTabs unread={unread} />
+                <WorkspaceTabs unread={unread} call={stage} />
               </div>
-              <FilesPanel className={cn('min-h-0 flex-1', tab !== 'files' && 'max-lg:hidden')} />
+              {/* Center column: the call view or files (on desktop, chat stays beside them). */}
+              <div className={cn('flex min-h-0 flex-1 flex-col', tab === 'chat' && 'max-lg:hidden')}>
+                {stage && (
+                  <CallStage
+                    className={cn('min-h-0 flex-1', tab !== 'call' && 'max-lg:hidden', tab === 'files' && 'lg:hidden')}
+                    onShowFiles={() => setTab('files')}
+                  />
+                )}
+                <FilesPanel
+                  className={cn('min-h-0 flex-1', tab !== 'files' && 'max-lg:hidden', stage && tab !== 'files' && 'lg:hidden')}
+                  onShowCall={stage ? () => setTab('call') : undefined}
+                />
+              </div>
               <ChatPanel className={cn('min-h-0 flex-1 lg:border-l lg:bg-sidebar', tab !== 'chat' && 'max-lg:hidden')} />
             </div>
           </Tabs>
         </main>
 
         <IncomingRequestDialog />
+        <IncomingCallDialog />
+        <RemoteAudio />
         <NoticeToasts />
       </div>
     </TooltipProvider>
   );
 }
 
-function WorkspaceTabs({ unread }: { unread: number }) {
+function WorkspaceTabs({ unread, call }: { unread: number; call: boolean }) {
   return (
     <TabsList className="w-full">
+      {call && (
+        <TabsTrigger value="call">
+          <Video /> Call
+        </TabsTrigger>
+      )}
       <TabsTrigger value="files">
         <FolderUp /> Files
       </TabsTrigger>

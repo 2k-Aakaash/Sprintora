@@ -3,7 +3,9 @@ import { Check, Copy, Link2, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAppState } from '@/hooks/useAppState';
+import { inviteLink } from '@/lib/qr';
 import { IconAction, SectionLabel } from './common';
+import { InviteQrDialog } from './qr/InviteQrDialog';
 
 type Copied = 'id' | 'link' | 'failed' | null;
 
@@ -25,7 +27,7 @@ export function IdentitySection() {
 
   const copy = async (what: 'id' | 'link') => {
     if (!peerId) return;
-    const text = what === 'id' ? peerId : `${location.origin}${location.pathname}?connect=${peerId}`;
+    const text = what === 'id' ? peerId : inviteLink(peerId);
     setCopied((await copyText(text)) ? what : 'failed');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(null), 1800);
@@ -59,16 +61,19 @@ export function IdentitySection() {
         </div>
       )}
 
-      <Button variant="outline" size="sm" className="w-full justify-center" disabled={!peerId} onClick={() => copy('link')}>
-        {copied === 'link' ? <Check className="text-success" /> : <Link2 />}
-        {copied === 'link' ? 'Invite link copied' : 'Copy invite link'}
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" className="min-w-0 flex-1 justify-center" disabled={!peerId} onClick={() => copy('link')}>
+          {copied === 'link' ? <Check className="text-success" /> : <Link2 />}
+          {copied === 'link' ? 'Invite link copied' : 'Copy invite link'}
+        </Button>
+        <InviteQrDialog peerId={peerId} />
+      </div>
 
       <p className="text-[13px] leading-relaxed text-muted-foreground" aria-live="polite">
         {copied === 'failed' ? (
           <span className="text-destructive">Copying is blocked here. Select the ID and copy it manually.</span>
         ) : (
-          'Share your ID, or the invite link that fills it in for them. They can be on any network.'
+          'Share your ID, the invite link or its QR code. Either fills your ID in for them; they can be on any network.'
         )}
       </p>
     </section>

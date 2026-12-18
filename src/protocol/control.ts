@@ -21,7 +21,8 @@ export const TRANSFER_LIMITS = {
 } as const;
 
 export type ControlMessage =
-  | { t: 'hello'; v: number; app: 'sprintora' }
+  /** `media`: this side negotiated audio/camera/screen transceivers and supports calls. */
+  | { t: 'hello'; v: number; app: 'sprintora'; media?: boolean }
   | { t: 'bye' }
   | { t: 'chat'; id: string; text: string; ts: number }
   | { t: 'chat-ack'; id: string }
@@ -48,7 +49,21 @@ export type ControlMessage =
   /** Receiver: file finalized and verified end-to-end. */
   | { t: 'file-done'; id: string }
   | { t: 'file-cancel'; id: string }
-  | { t: 'file-error'; id: string; reason: string };
+  | { t: 'file-error'; id: string; reason: string }
+  // --- Calls (see PEER_COMMUNICATION_ARCHITECTURE.md) ---------------------------------
+  /** Caller asks for a call. Sent only after the caller's own media permission succeeded. */
+  | { t: 'call-invite'; id: string; kind: CallKind }
+  /** Callee accepted; `video` says whether its camera is on. */
+  | { t: 'call-accept'; id: string; video: boolean }
+  | { t: 'call-reject'; id: string; reason: CallRejectReason }
+  /** Caller gave up before an answer (hung up or ring timeout). */
+  | { t: 'call-cancel'; id: string }
+  | { t: 'call-end'; id: string }
+  /** What this side is sending right now. Drives the remote side's avatar, badges and viewer. */
+  | { t: 'media-state'; mic: boolean; cam: boolean; screen: boolean };
+
+export type CallKind = 'audio' | 'video';
+export type CallRejectReason = 'declined' | 'busy' | 'no-device';
 
 export type ControlType = ControlMessage['t'];
 
@@ -74,7 +89,9 @@ export function parseControlMessage(raw: unknown): ControlMessage | null {
   if (!isObj(v)) return null;
   switch (v.t) {
     case 'hello':
-      return isUint(v.v, 1000) && v.app === 'sprintora' ? (v as ControlMessage) : null;
+      return isUint(v.v, 1000) && v.app === 'sprintora' && (v.media === undefined || typeof v.media === 'boolean')
+        ? { t: 'hello', v: v.v, app: 'sprintora', ...(v.media === undefined ? {} : { media: v.media }) }
+        : null;
     case 'bye':
       return { t: 'bye' };
     case 'chat':
@@ -130,6 +147,21 @@ export function parseControlMessage(raw: unknown): ControlMessage | null {
         : null;
     case 'file-error':
       return isId(v.id) && isStr(v.reason, 200) ? (v as ControlMessage) : null;
+    case 'call-invite':
+      return isId(v.id) && (v.kind === 'audio' || v.kind === 'video') ? { t: 'call-invite', id: v.id, kind: v.kind } : null;
+    case 'call-accept':
+      return isId(v.id) && typeof v.video === 'boolean' ? { t: 'call-accept', id: v.id, video: v.video } : null;
+    case 'call-reject':
+      return isId(v.id) && (v.reason === 'declined' || v.reason === 'busy' || v.reason === 'no-device')
+        ? { t: 'call-reject', id: v.id, reason: v.reason }
+        : null;
+    case 'call-cancel':
+    case 'call-end':
+      return isId(v.id) ? { t: v.t, id: v.id } : null;
+    case 'media-state':
+      return typeof v.mic === 'boolean' && typeof v.cam === 'boolean' && typeof v.screen === 'boolean'
+        ? { t: 'media-state', mic: v.mic, cam: v.cam, screen: v.screen }
+        : null;
     default:
       return null;
   }

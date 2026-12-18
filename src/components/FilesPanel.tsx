@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Info, Upload } from 'lucide-react';
+import { ArrowLeftRight, Info, Upload, Video } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAppState, useManager } from '@/hooks/useAppState';
@@ -74,7 +74,7 @@ function TransferGroup({ title, items, diskSupported }: { title: string; items: 
   );
 }
 
-export function FilesPanel({ className }: { className?: string }) {
+export function FilesPanel({ className, onShowCall }: { className?: string; onShowCall?: () => void }) {
   const manager = useManager();
   const transfers = useAppState((s) => s.transfers);
   const connected = useAppState((s) => s.session?.phase === 'connected');
@@ -95,6 +95,11 @@ export function FilesPanel({ className }: { className?: string }) {
   return (
     <section data-animate="column" aria-labelledby="files-title" className={cn('flex min-h-0 flex-col', className)}>
       <PanelHeader title="Files" id="files-title" className="max-lg:sr-only">
+        {onShowCall && (
+          <Button size="xs" variant="outline" onClick={onShowCall}>
+            <Video /> Back to call
+          </Button>
+        )}
         {activeCount > 0 && (
           <Badge variant="secondary" className="tabular">
             {activeCount} active

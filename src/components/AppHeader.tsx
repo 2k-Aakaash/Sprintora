@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Check, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Check, Mic, Monitor, MonitorUp, Moon, Sun, Video, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -87,6 +87,30 @@ function ThemeMenu() {
   );
 }
 
+/** Always-visible notice while this tab holds the microphone, camera or a screen capture. */
+function MediaInUse() {
+  const local = useAppState((s) => s.media.local);
+  const items = [local.mic && { icon: Mic, label: local.micMuted ? 'microphone (muted)' : 'microphone' }, local.cam && { icon: Video, label: 'camera' }, local.screen && { icon: MonitorUp, label: 'screen' }].filter(
+    Boolean,
+  ) as Array<{ icon: LucideIcon; label: string }>;
+  if (items.length === 0) return null;
+  const text = `Using your ${items.map((i) => i.label).join(', ')}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div role="status" tabIndex={0} data-testid="media-in-use" className="flex h-8 items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2 text-destructive">
+          <span className="size-2 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
+          {items.map(({ icon: Icon, label }) => (
+            <Icon key={label} className="size-3.5" aria-hidden="true" />
+          ))}
+          <span className="sr-only">{text}</span>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function AppHeader() {
   return (
     <header data-animate="header" className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-md lg:px-5">
@@ -97,6 +121,7 @@ export function AppHeader() {
         <span className="hidden truncate text-[13px] text-muted-foreground md:block">Work faster than your Wi‑Fi buffering</span>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
+        <MediaInUse />
         <ServerStatus />
         <ThemeMenu />
       </div>

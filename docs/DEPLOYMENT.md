@@ -88,6 +88,63 @@ docker run -p 8787:8787 --env-file server/.env sprintora-signaling
 
 Endpoints: `GET /healthz` returns `{ ok, peers, online }` for load balancer checks, and `/ws` is the WebSocket.
 
+### Oracle Cloud Always Free (Docker Compose + Caddy)
+
+Ready-made files are in `deploy/oracle/`: the signaling server, Caddy (automatic Let's Encrypt HTTPS) and an
+optional coturn relay. Oracle's Always Free tier includes Arm (Ampere A1) VMs; all three images are multi-arch.
+These files have been checked for YAML validity only. They were not run here (no Docker on the build machine),
+so verify each step below.
+
+1. **Create the VM.** Compute > Instances > Create. Image: Ubuntu 24.04. Shape: `VM.Standard.A1.Flex`
+   (1 OCPU / 6 GB is plenty). Add your SSH key. Note the public IP and, under Primary VNIC, the private IP.
+2. **Open ports in Oracle's network.** Instance > Subnet > Security List > Add Ingress Rules, source
+   `0.0.0.0/0`: TCP 80, TCP 443. For TURN also: UDP 3478, TCP 3478, UDP 49152–49352.
+3. **Open the same ports on the VM itself.** Oracle's Ubuntu images block them with iptables by default:
+
+   ```sh
+   sudo iptables -I INPUT 6 -p tcp -m multiport --dports 80,443 -j ACCEPT
+   # TURN only:
+   sudo iptables -I INPUT 6 -p tcp --dport 3478 -j ACCEPT
+   sudo iptables -I INPUT 6 -p udp -m multiport --dports 3478,49152:49352 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+4. **DNS.** Point an A record (for example `signal.yourdomain.com`, or a free DuckDNS name) at the public IP.
+   Caddy cannot get a certificate until this resolves.
+5. **Install Docker and get the code.**
+
+   ```sh
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER && newgrp docker
+   git clone https://github.com/2k-Aakaash/Sprintora.git && cd Sprintora/deploy/oracle
+   cp .env.example .env && nano .env
+   ```
+
+   Set `SIGNALING_DOMAIN`, `ACME_EMAIL`, `ALLOWED_ORIGINS` (your Vercel URL) and `SERVER_SECRET`
+   (`openssl rand -hex 32`). **`ALLOWED_ORIGINS` is required:** when empty, any website can use the server.
+6. **Start it.**
+
+   ```sh
+   docker compose up -d --build
+   docker compose logs -f caddy        # wait for "certificate obtained successfully"
+   ```
+
+   Check from your own computer: `curl -i https://signal.yourdomain.com/ws` should return `404` with the text
+   "Sprintora signaling service. Connect with a WebSocket to /ws." That proves HTTPS, Caddy and the server work;
+   a plain GET is not a WebSocket upgrade, so the 404 is expected. Any other path gets Caddy's own "Not found".
+7. **Point the frontend at it.** In Vercel > Project > Settings > Environment Variables, set
+   `VITE_SIGNALING_URL=wss://signal.yourdomain.com/ws`, then redeploy (the value is compiled into the bundle).
+   The header should then show **Online** and an ID.
+8. **Optional TURN.** In `.env` set `TURN_SECRET` (`openssl rand -hex 32`), `PUBLIC_IP`, `PRIVATE_IP` and
+   `TURN_URLS=turn:signal.yourdomain.com:3478?transport=udp,turn:signal.yourdomain.com:3478?transport=tcp`, then
+   `docker compose --profile turn up -d`. Test it by opening the app with `?relay=1` on two devices: the session
+   must show **Relayed via TURN**. Only set `TURN_URLS` while coturn is running, or clients will be told to use a
+   relay that is not there. This setup has no `turns:` (TLS) listener, so firewalls that allow only HTTPS
+   traffic can still block the relay.
+
+**Updating:** `git pull && docker compose up -d --build`. **Logs:** `docker compose logs -f signaling`.
+**Restarts:** every service has `restart: unless-stopped`, and Docker starts on boot, so the stack comes back
+after a VM reboot. Peer IDs survive restarts because `SERVER_SECRET` is fixed.
+
 ### TLS and proxies
 
 Terminate TLS at your platform or reverse proxy and forward WebSocket upgrades. nginx example:

@@ -1,0 +1,27 @@
+# Caddy obtains and renews the Let's Encrypt certificate for SIGNALING_DOMAIN automatically.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SIGNALING_DOMAIN} {
+	# Only the WebSocket endpoint is public. /healthz (online counts) stays internal;
+	# Docker's health check reaches it on the container network.
+	handle /ws {
+		reverse_proxy signaling:8787
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

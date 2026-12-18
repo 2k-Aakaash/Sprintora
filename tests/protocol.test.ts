@@ -42,6 +42,14 @@ describe('control protocol validation', () => {
     { t: 'file-ack', id: ID, blocks: [0, 1, 2] },
     { t: 'file-nack', id: ID, block: 4, reason: 'corrupt' },
     { t: 'file-end', id: ID, digest: 'f'.repeat(64) },
+    { t: 'hello', v: 1, app: 'sprintora', media: true },
+    { t: 'call-invite', id: ID, kind: 'video' },
+    { t: 'call-invite', id: ID, kind: 'audio' },
+    { t: 'call-accept', id: ID, video: false },
+    { t: 'call-reject', id: ID, reason: 'busy' },
+    { t: 'call-cancel', id: ID },
+    { t: 'call-end', id: ID },
+    { t: 'media-state', mic: true, cam: false, screen: true },
   ];
   it('accepts well-formed messages', () => {
     for (const m of valid) expect(parseControlMessage(encodeControlMessage(m))).toEqual(m);
@@ -63,8 +71,19 @@ describe('control protocol validation', () => {
     ['empty ack', JSON.stringify({ t: 'file-ack', id: ID, blocks: [] })],
     ['bad digest', JSON.stringify({ t: 'file-end', id: ID, digest: 'xyz' })],
     ['non-string input', 42],
+    ['hello with non-boolean media', JSON.stringify({ t: 'hello', v: 1, app: 'sprintora', media: 'yes' })],
+    ['call of unknown kind', JSON.stringify({ t: 'call-invite', id: ID, kind: 'hologram' })],
+    ['call with bad id', JSON.stringify({ t: 'call-end', id: '../x' })],
+    ['accept without video flag', JSON.stringify({ t: 'call-accept', id: ID })],
+    ['reject with free-text reason', JSON.stringify({ t: 'call-reject', id: ID, reason: '<b>no</b>' })],
+    ['media-state with strings', JSON.stringify({ t: 'media-state', mic: 'on', cam: false, screen: false })],
   ])('rejects %s', (_label, raw) => {
     expect(parseControlMessage(raw)).toBeNull();
+  });
+
+  it('drops unknown fields from call messages', () => {
+    const parsed = parseControlMessage(JSON.stringify({ t: 'call-invite', id: ID, kind: 'audio', html: '<img>' }));
+    expect(parsed).toEqual({ t: 'call-invite', id: ID, kind: 'audio' });
   });
 
   it('rejects oversized raw messages before parsing', () => {

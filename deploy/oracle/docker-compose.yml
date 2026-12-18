@@ -1,0 +1,94 @@
+# Sprintora signaling server + Caddy (automatic HTTPS) + optional coturn, for one small VM
+# (written for Oracle Cloud Always Free; works on any Linux host with Docker).
+#
+#   cd deploy/oracle
+#   cp .env.example .env        # then fill it in
+#   docker compose up -d --build                    # signaling + HTTPS
+#   docker compose --profile turn up -d --build     # ... plus the TURN relay
+#
+# Full walkthrough: docs/DEPLOYMENT.md, "Oracle Cloud Always Free".
+
+name: sprintora
+
+services:
+  signaling:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      # Caddy is the only way in (see `expose` below) and overwrites X-Forwarded-For with the
+      # real client IP, so the per-IP limits can trust it.
+      TRUST_PROXY: "true"
+    # Reachable only from Caddy on the internal network; never published on the host.
+    expose:
+      - "8787"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [signaling]
+    ports:
+      - "80:80"     # ACME HTTP challenge and redirect to HTTPS
+      - "443:443"
+    environment:
+      SIGNALING_DOMAIN: ${SIGNALING_DOMAIN:?set SIGNALING_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data     # certificates: keep this volume
+      - caddy_config:/config
+    logging: *logging
+
+  # Optional TURN relay for users behind strict NATs or firewalls. Start it with
+  # `--profile turn`. It uses host networking because it must own a range of UDP ports.
+  # Note: relayed file transfers use this VM's bandwidth.
+  coturn:
+    image: coturn/coturn:4
+    profiles: [turn]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n                        # no config file; everything below
+      - --listening-port=3478
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET in .env for the turn profile}
+      - --realm=${SIGNALING_DOMAIN}
+      # Oracle VMs sit behind 1:1 NAT: advertise the public IP, bind the private one.
+      - --external-ip=${PUBLIC_IP:?set PUBLIC_IP in .env}/${PRIVATE_IP:?set PRIVATE_IP in .env}
+      - --min-port=49152
+      - --max-port=49352          # 200 relay ports: about 100 simultaneous relayed sessions
+      - --total-quota=100
+      - --stale-nonce=600
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --log-file=stdout
+      # Never relay into private or local networks.
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
