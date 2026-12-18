@@ -20,6 +20,13 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-explicit-any': 'off',
+      // TypeScript checks component props; prop-types would duplicate that.
+      'react/prop-types': 'off',
     },
+  },
+  {
+    // shadcn/ui components are generated and export variants next to components by design.
+    files: ['src/components/ui/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 )

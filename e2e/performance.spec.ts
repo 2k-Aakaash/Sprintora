@@ -67,7 +67,9 @@ test('transfer performance and memory', async () => {
       const t0 = Date.now();
       // Stop at the first terminal state, so a failure surfaces at once instead of after a timeout.
       await expect(row).toHaveAttribute('data-state', /completed|failed|cancelled/, { timeout: 20 * 60_000 });
-      expect(await row.getAttribute('data-state'), (await row.locator('.error-text').textContent().catch(() => '')) ?? '').toBe('completed');
+      const state = await row.getAttribute('data-state');
+      // Read the error only on failure: textContent() waits for an element that a successful row never has.
+      if (state !== 'completed') throw new Error(`${mb} MB transfer ${state}: ${await row.locator('.error-text').textContent({ timeout: 2000 }).catch(() => 'no error text')}`);
       const seconds = (Date.now() - t0) / 1000;
 
       const probe = await readResponsivenessProbe(alice.page);

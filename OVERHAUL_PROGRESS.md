@@ -55,7 +55,7 @@ Branch `overhaul`. All test counts below are actual results from runs on the dev
 - Bundle: **850 KB → 228 KB JS (268 → 72 KB gzip)**.
 
 ## Phase 8 — Performance ✅ (see table in docs/TESTING.md)
-- Measured 1 MB – 500 MB in real Chromium (1 GB in a persistent profile not yet recorded; see docs/TESTING.md). TURN relay E2E test passes against a local relay. JS heap stays flat at about 5 MB regardless of size, with zero long tasks.
+- Measured 1 MB – 1 GB in real Chromium (1 GB: 31.8 s, 32.2 MB/s, receiver heap peak 10 MB, zero long tasks, SHA-256 match; see docs/TESTING.md). TURN relay E2E test passes against a local relay. JS heap stays flat at about 5 MB regardless of size, with zero long tasks.
 - Investigated the slow first transfer of a session: the sender finishes in about 0.2 s, but the bytes reach the
   receiver's data channel in bursts about 2 s apart, before any app code runs. The delay is in the browser's SCTP
   transport on a fresh association, not in the engine. Likely cause: early packet loss on loopback recovered by

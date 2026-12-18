@@ -45,8 +45,9 @@ no-referrer, frame-ancestors none).
 > Every `VITE_*` value is compiled into the public JavaScript. **Never put a TURN credential in a `VITE_` variable.**
 > The frontend gets TURN credentials from the signaling server at runtime.
 
-3. Deploy. The CSP allows `connect-src 'self' wss:`. If you serve fonts from somewhere other than
-   `ik.imagekit.io`, update `font-src`.
+3. Deploy. The CSP allows `connect-src 'self' wss:`. Fonts are bundled, so `font-src 'self'` is enough.
+   `style-src` includes `'unsafe-inline'` because the toast library (Sonner) and the dialog scroll lock
+   (Radix) insert `<style>` elements at runtime; scripts remain `'self'` only.
 
 GitHub Pages or any static host works too: serve `dist/` with an SPA fallback to `index.html` and send the
 same headers.

@@ -67,7 +67,7 @@ export function transferRow(page: Page, name: string, direction: 'incoming' | 'o
 /** Saves a completed incoming file through the real download path and returns its SHA-256. */
 export async function saveAndHash(page: Page, name: string): Promise<{ hash: string; suggested: string; size: number }> {
   const row = transferRow(page, name, 'incoming');
-  const [download] = await Promise.all([page.waitForEvent('download'), row.getByTestId('save-file').click()]);
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), row.getByTestId('save-file').click()]);
   const path = await download.path();
   return { hash: await sha256File(path), suggested: download.suggestedFilename(), size: statSync(path).size };
 }

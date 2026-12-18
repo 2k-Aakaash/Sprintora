@@ -65,7 +65,9 @@ src/
   transfer/   transfer engine, storage sinks, OPFS worker
   chat/       chat service
   session/    SessionManager: app state outside React
-  components/ UI
+  components/ UI (React + shadcn/ui on Tailwind CSS v4; ui/ holds the shadcn primitives)
+  lib/        helpers, theme store, GSAP/Lenis motion setup
+  styles/     globals.css: design tokens for the dark and light themes
 tests/      Vitest      e2e/  Playwright
 ```
 

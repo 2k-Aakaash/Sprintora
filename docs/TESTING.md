@@ -7,7 +7,7 @@
 | Transfer engine | `npm test` (`tests/transfer.test.ts`) | Real engine, hashing, sinks. Simulated data channel with backpressure, overflow and fault injection | 22 |
 | Protocol and units | `npm test` (`tests/protocol.test.ts`) | Validators, frames, sanitization, IDs, route classification, chat | 45 |
 | Signaling server | `npm test` (`server/test/signaling.test.ts`) | Real HTTP and WebSocket server and clients | 20 |
-| End to end | `npm run test:e2e` | Production build, real signaling server, real WebRTC between browser contexts, Chromium and Firefox, local TURN relay | 15 |
+| End to end | `npm run test:e2e` | Production build, real signaling server, real WebRTC between browser contexts, Chromium and Firefox, local TURN relay | 19 |
 | Performance | `npm run test:perf` | As E2E, with CDP heap sampling | 1 (5 sizes) |
 
 The E2E suite starts its own signaling server (port 8790), static preview (4180) and a **test-only** TURN relay
@@ -21,6 +21,10 @@ transfer, multiple files (text, PNG, PDF, empty, 40 MB video) verified by SHA-25
 decline, sender cancel, Chromium↔Firefox both directions, forced **TURN relay** (connect, chat, 8 MB file), and
 connection-setup reliability (repeated rounds; set `SPRINTORA_RELIABILITY_ROUNDS`).
 
+`e2e/ui.spec.ts` covers the interface itself: dark default, light and system themes and their persistence, copy ID
+and invite link (read back from the real clipboard), invalid-ID feedback, window-wide drag and drop, chat
+Enter / Shift+Enter, and the chat history scrolling independently of the page on narrow layouts (with Lenis active).
+
 ## Measured performance
 
 Chromium ↔ Chromium over loopback, production build, receiving into OPFS. Loopback removes network limits, so this
@@ -32,8 +36,13 @@ is the app's own overhead; real throughput is bounded by the network path.
 | 10 MB | 2.8 s (first transfer of the session; 0.8 s when repeated) | 3.6 MB/s (12.5 MB/s repeated) | ~5 MB | ~5 MB | 0 | 15 ms | yes |
 | 100 MB | 3.3 s | 30.1 MB/s | ~5 MB | ~5 MB | 0 | 15 ms | yes |
 | 500 MB | 16.0 s | 31.2 MB/s | ~5 MB | ~5 MB | 0 | 15 ms | yes |
+| 1 GB (1024 MB) | 31.8 s | 32.2 MB/s | 7 MB | 10 MB | 0 | 7 ms | yes |
 
-1 GB: the first attempt failed with `QuotaExceededError`, because Playwright's default context is incognito-like and its in-memory storage is small. The test now gives the receiver a persistent profile, and the 1 GB run with that setup has not been recorded yet. Private windows have the same limit for real users; the app tells them to use "Save to…" or a normal window.
+Rows up to 500 MB were measured with the previous UI; the 1 GB row was measured after the shadcn/GSAP redesign (the
+heap is a few MB higher from the larger UI bundle, still flat with file size). The receiver runs in a persistent
+profile: Playwright's default context is incognito-like, and its in-memory storage cannot hold 1 GB (an earlier
+attempt failed with `QuotaExceededError`). Private windows have the same limit for real users; the app tells them
+to use "Save to…" or a normal window.
 
 - **Memory:** the sending and receiving tabs' JS heaps stay at about 5 MB whatever the file size. Files are read
   1 MiB at a time and written to disk as they are verified.

@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+/*
+ * Dark is the default theme: it applies unless <html> carries `.light`. The theme store
+ * (src/lib/theme.ts) sets that class, so `dark:` utilities follow the same rule.
+ */
+@custom-variant dark (&:where(:root:not(.light), :root:not(.light) *));
+
+/* ---------------------------------------------------------------------------
+   Semantic tokens. Components use only these (through Tailwind classes such as
+   bg-card or text-muted-foreground), never raw colors.
+   --------------------------------------------------------------------------- */
+:root {
+  /* Sprintora palette (the original orange scale), used to derive both themes. */
+  --sprint-50: #fff6eb;
+  --sprint-100: #ffe7c6;
+  --sprint-200: #ffcb88;
+  --sprint-300: #ffa238;
+  --sprint-400: #ff8d20;
+  --sprint-500: #f96707;
+  --sprint-600: #dd4402;
+  --sprint-700: #b72a06;
+  --sprint-800: #941f0c;
+  --sprint-900: #7a1c0d;
+  --sprint-950: #460a02;
+
+  /* Dark theme (default): warm browns from the same scale, orange accent. */
+  color-scheme: dark;
+  --radius: 0.5rem;
+
+  --background: #150b06;
+  --foreground: var(--sprint-50);
+  --sidebar: #1c0f08; /* secondary background */
+  --card: #1c0f08;
+  --card-foreground: var(--sprint-50);
+  --popover: #26150b; /* elevated surface */
+  --popover-foreground: var(--sprint-50);
+  --elevated: #26150b;
+
+  --primary: var(--sprint-500);
+  --primary-foreground: #1a0802;
+  --secondary: #2a170c;
+  --secondary-foreground: var(--sprint-50);
+  --muted: #26150b;
+  --muted-foreground: #c4a183;
+  --subtle-foreground: #8a6a52;
+  --accent: #2e1a0e;
+  --accent-foreground: var(--sprint-50);
+
+  --destructive: #f2646b;
+  --destructive-foreground: #1a0507;
+  --success: #45c27c;
+  --success-foreground: #04140b;
+  --warning: var(--sprint-300);
+  --warning-foreground: #1a0d02;
+
+  --border: #3a2214;
+  --input: #4a2c1a;
+  --ring: var(--sprint-400);
+
+  /* Transfer progress and connection status */
+  --progress-track: #2e1a0e;
+  --progress: var(--primary);
+  --progress-complete: var(--success);
+  --status-online: var(--success);
+  --status-pending: var(--warning);
+  --status-offline: var(--destructive);
+
+  --shadow-elevated: 0 8px 24px -12px rgb(0 0 0 / 0.6);
+}
+
+/* Light theme: the original Sprintora colours (cream background, white surfaces, orange). */
+:root.light {
+  color-scheme: light;
+
+  --background: #fdf3e6;
+  --foreground: #2b1608;
+  --sidebar: #fff9f2;
+  --card: #ffffff;
+  --card-foreground: #2b1608;
+  --popover: #ffffff;
+  --popover-foreground: #2b1608;
+  --elevated: #ffffff;
+
+  --primary: var(--sprint-500);
+  --primary-foreground: #ffffff;
+  --secondary: var(--sprint-100);
+  --secondary-foreground: #2b1608;
+  --muted: var(--sprint-50);
+  --muted-foreground: #85664e;
+  --subtle-foreground: #a88a72;
+  --accent: var(--sprint-50);
+  --accent-foreground: #2b1608;
+
+  --destructive: #c0262d;
+  --destructive-foreground: #ffffff;
+  --success: #1f8a4c;
+  --success-foreground: #ffffff;
+  --warning: #a85b00;
+  --warning-foreground: #ffffff;
+
+  --border: #f1dfc7;
+  --input: #e6c9a3;
+  --ring: var(--sprint-500);
+
+  --progress-track: var(--sprint-100);
+
+  --shadow-elevated: 0 1px 2px rgb(70 10 2 / 0.06), 0 6px 20px rgb(70 10 2 / 0.06);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-elevated: var(--elevated);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-progress: var(--progress);
+  --color-progress-track: var(--progress-track);
+  --color-progress-complete: var(--progress-complete);
+  --color-status-online: var(--status-online);
+  --color-status-pending: var(--status-pending);
+  --color-status-offline: var(--status-offline);
+
+  --shadow-elevated: var(--shadow-elevated);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+@layer utilities {
+  /* Thin, theme-aware scrollbars for the independent panel scroll areas. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Motion is opt-out: everything below respects the user's preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
